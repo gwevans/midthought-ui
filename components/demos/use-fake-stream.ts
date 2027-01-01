@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { StreamStatus } from "@/registry/stream-text/lib/use-smooth-text";
+import type { StreamStatus } from "@/registry/stream-text/scene/scene-text";
 
 const WAIT_MS = 900;
 const HOLD_MS = 2200;

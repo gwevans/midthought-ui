@@ -4,28 +4,6 @@
   "homepage": "https://github.com/gwevans/midthought-ui",
   "items": [
     {
-      "name": "stream-text",
-      "type": "registry:component",
-      "title": "Stream Text",
-      "description": "Turns uneven AI tokens into a steady flow of whole words.",
-      "categories": [
-        "stream-text"
-      ],
-      "dependencies": [
-        "cn"
-      ],
-      "files": [
-        {
-          "path": "registry/stream-text/stream-text/stream-text.tsx",
-          "type": "registry:component"
-        },
-        {
-          "path": "registry/stream-text/lib/use-smooth-text.ts",
-          "type": "registry:hook"
-        }
-      ]
-    },
-    {
       "name": "flashlight",
       "type": "registry:component",
       "title": "Flashlight",

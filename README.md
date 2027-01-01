@@ -5,12 +5,11 @@ React components for AI agents and streaming text.
 ## Install a component
 
 ```bash
-npx shadcn@latest add gwevans/midthought-ui/stream-text
+npx shadcn@latest add gwevans/midthought-ui/flashlight
 ```
 
 | Component | What it does |
 |---|---|
-| `stream-text` | Turns uneven AI tokens into a steady flow of whole words |
 | `flashlight` | A person lights up the text with a flashlight |
 | `sled-dog` | A dog pulls a sled, and the letters fall off the back into place |
 | `roadrunner` | A roadrunner runs along each line and leaves the text in its dust |
@@ -27,7 +26,7 @@ Each component takes the text that you have so far and the status of the stream.
 
 `status` is `waiting`, `streaming`, `done`, `stopped` or `error`.
 
-Flashlight, Sled Dog and Roadrunner play inside the nearest parent that scrolls or clips. They show bullets and bold text, and they show plain text to people who turn off motion. Put Flashlight on a dark background.
+The scenes play inside the nearest parent that scrolls or clips. They show bullets and bold text, and they show plain text to people who turn off motion. Put Flashlight on a dark background.
 
 ## Develop
 
