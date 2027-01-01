@@ -24,6 +24,108 @@
           "type": "registry:hook"
         }
       ]
+    },
+    {
+      "name": "flashlight",
+      "type": "registry:component",
+      "title": "Flashlight",
+      "description": "A person lights up the text with a flashlight. Use it on a dark background.",
+      "categories": [
+        "stream-text"
+      ],
+      "dependencies": [
+        "cn"
+      ],
+      "files": [
+        {
+          "path": "registry/stream-text/flashlight/flashlight.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "registry/stream-text/flashlight/flashlight-scene.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/stream-text/scene/scene-text.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "registry/stream-text/scene/scene-stage.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/stream-text/scene/scene.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "sled-dog",
+      "type": "registry:component",
+      "title": "Sled Dog",
+      "description": "A dog pulls a sled, and the letters fall off the back into place.",
+      "categories": [
+        "stream-text"
+      ],
+      "dependencies": [
+        "cn"
+      ],
+      "files": [
+        {
+          "path": "registry/stream-text/sled-dog/sled-dog.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "registry/stream-text/sled-dog/sled-dog-scene.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/stream-text/scene/scene-text.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "registry/stream-text/scene/scene-stage.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/stream-text/scene/scene.ts",
+          "type": "registry:lib"
+        }
+      ]
+    },
+    {
+      "name": "roadrunner",
+      "type": "registry:component",
+      "title": "Roadrunner",
+      "description": "A roadrunner runs along each line and leaves the text in its dust.",
+      "categories": [
+        "stream-text"
+      ],
+      "dependencies": [
+        "cn"
+      ],
+      "files": [
+        {
+          "path": "registry/stream-text/roadrunner/roadrunner.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "registry/stream-text/roadrunner/roadrunner-scene.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/stream-text/scene/scene-text.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "registry/stream-text/scene/scene-stage.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/stream-text/scene/scene.ts",
+          "type": "registry:lib"
+        }
+      ]
     }
   ]
 }

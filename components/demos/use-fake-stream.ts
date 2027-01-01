@@ -9,7 +9,10 @@ const HOLD_MS = 2200;
 // Uneven on purpose: real model output arrives in bursts and stalls.
 const TOKEN_DELAYS_MS = [20, 35, 15, 160, 25, 20, 60, 15, 240, 30];
 
-export function useFakeStream(source: string, { loop = false, holdMs = HOLD_MS } = {}) {
+export function useFakeStream(
+  source: string,
+  { loop = false, holdMs = HOLD_MS, pauseAt = -1, pauseMs = 0 } = {},
+) {
   const [text, setText] = useState("");
   const [status, setStatus] = useState<StreamStatus>("waiting");
 
@@ -26,7 +29,8 @@ export function useFakeStream(source: string, { loop = false, holdMs = HOLD_MS }
           setText(next);
           if (next.length === source.length) setStatus("done");
         },
-        TOKEN_DELAYS_MS[step % TOKEN_DELAYS_MS.length],
+        TOKEN_DELAYS_MS[step % TOKEN_DELAYS_MS.length] +
+          (step === Math.floor(pauseAt / 5) ? pauseMs : 0),
       );
       return () => clearTimeout(timer);
     }
@@ -37,7 +41,7 @@ export function useFakeStream(source: string, { loop = false, holdMs = HOLD_MS }
       }, holdMs);
       return () => clearTimeout(timer);
     }
-  }, [holdMs, loop, source, status, text]);
+  }, [holdMs, loop, pauseAt, pauseMs, source, status, text]);
 
   const replay = useCallback(() => {
     setText("");
