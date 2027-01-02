@@ -13,6 +13,7 @@ npx shadcn@latest add gwevans/midthought-ui/flashlight
 | `flashlight` | A person lights up the text with a flashlight |
 | `sled-dog` | A dog pulls a sled, and the letters fall off the back into place |
 | `roadrunner` | A roadrunner runs along each line and leaves the text in its dust |
+| `gauge-dog` | The Gauge dog runs in dirt, and the letters splash out of it |
 
 Your project needs React, Tailwind CSS and a `components.json` file. Run `npx shadcn@latest init` to create one.
 

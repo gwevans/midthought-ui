@@ -104,6 +104,40 @@
           "type": "registry:lib"
         }
       ]
+    },
+    {
+      "name": "gauge-dog",
+      "type": "registry:component",
+      "title": "Gauge Dog",
+      "description": "The Gauge dog runs in dirt, and the letters splash out of it.",
+      "categories": [
+        "stream-text"
+      ],
+      "dependencies": [
+        "cn"
+      ],
+      "files": [
+        {
+          "path": "registry/stream-text/gauge-dog/gauge-dog.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "registry/stream-text/gauge-dog/gauge-dog-scene.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/stream-text/scene/scene-text.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "registry/stream-text/scene/scene-stage.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/stream-text/scene/scene.ts",
+          "type": "registry:lib"
+        }
+      ]
     }
   ]
 }

@@ -4,6 +4,7 @@ import type { ComponentType } from "react";
 import { cn } from "cn";
 import { DemoButton } from "@/components/demo-button";
 import { Flashlight } from "@/registry/stream-text/flashlight/flashlight";
+import { GaugeDog } from "@/registry/stream-text/gauge-dog/gauge-dog";
 import { Roadrunner } from "@/registry/stream-text/roadrunner/roadrunner";
 import type { SceneTextProps } from "@/registry/stream-text/scene/scene-text";
 import { SledDog } from "@/registry/stream-text/sled-dog/sled-dog";
@@ -23,6 +24,7 @@ const SCENES = {
   flashlight: Flashlight,
   "sled-dog": SledDog,
   roadrunner: Roadrunner,
+  "gauge-dog": GaugeDog,
 } satisfies Record<string, ComponentType<SceneTextProps>>;
 
 const DARK =
