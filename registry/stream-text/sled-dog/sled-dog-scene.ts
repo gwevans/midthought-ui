@@ -9,13 +9,15 @@ import {
 
 type Ctx = CanvasRenderingContext2D;
 type Point = [x: number, y: number];
-type Circle = [x: number, y: number, radius: number];
 type Paint = typeof PAINT.light;
-type Group = {
-  parts: [Path2D, string][];
-  at?(c: Ctx): void;
-  top?(c: Ctx): void;
-};
+type Capsule = [
+  x1: number,
+  y1: number,
+  r1: number,
+  x2: number,
+  y2: number,
+  r2: number,
+];
 type Foot = { x: number; y: number; roll: number };
 type Dog = {
   hip: Point;
@@ -88,8 +90,8 @@ type LastDot = {
 
 const TAU = Math.PI * 2,
   S = 0.92;
-const LEAD = 78 * S,
-  NOSE = 37 * S,
+const LEAD = 91 * S,
+  NOSE = 46 * S,
   FALL = 0.34;
 const spring = (
   on: object,
@@ -115,90 +117,81 @@ const bell = (x: number, m: number, s: number) =>
 
 const PAINT = {
   light: {
-    ink: "#1b1d22",
-    rim: "#4a5260",
-    coat: "#5a6372",
-    white: "#ffffff",
-    shade: "#d3d9e1",
+    ink: "#22262d",
+    coat: "#67707d",
+    white: "#f4f4f1",
+    shade: "#b9bec6",
     red: "#e0452c",
     wood: "#cf9350",
-    rear: "#a06f38",
-    snow: "#f3f7fb",
-    wake: "#eaf1f8",
-    edge: "#93a1b1",
-    lee: "#dce6ef",
+    snow: "#f4f8fc",
+    lee: "#d3dfea",
+    edge: "#8796a8",
+    wake: "#e6eef6",
+    flake: "#a9b8c8",
   },
   dark: {
-    ink: "#0d0e10",
-    rim: "#4d5766",
-    coat: "#7c899c",
-    white: "#f5f5f2",
-    shade: "#aeb6c1",
+    ink: "#0b0c0e",
+    coat: "#7f8a9a",
+    white: "#f4f4f1",
+    shade: "#a4acb8",
     red: "#f0563c",
     wood: "#d79d5c",
-    rear: "#a67440",
-    snow: "#dfe7f0",
-    wake: "#434e5b",
-    edge: "#0d0e10",
-    lee: "#b9c6d3",
+    snow: "#e6eef6",
+    lee: "#b4c3d2",
+    edge: "#0b0c0e",
+    wake: "#4a5665",
+    flake: "#dfe7f0",
   },
 };
 
-function smoothLoop(pts: Point[]) {
-  const p = new Path2D(),
-    n = pts.length;
-  p.moveTo(pts[0][0], pts[0][1]);
-  for (let i = 0; i < n; i++) {
-    const a = pts[(i + n - 1) % n],
-      b = pts[i],
-      c = pts[(i + 1) % n],
-      d = pts[(i + 2) % n];
-    p.bezierCurveTo(
-      b[0] + (c[0] - a[0]) / 6,
-      b[1] + (c[1] - a[1]) / 6,
-      c[0] - (d[0] - b[0]) / 6,
-      c[1] - (d[1] - b[1]) / 6,
-      c[0],
-      c[1],
-    );
-  }
-  p.closePath();
-  return p;
-}
-
-function limb(...js: Circle[]) {
-  const p = new Path2D();
-  for (let i = 0; i < js.length - 1; i++) {
-    const [x1, y1, r1] = js[i],
-      [x2, y2, r2] = js[i + 1],
-      d = Math.hypot(x2 - x1, y2 - y1),
-      a = Math.atan2(y2 - y1, x2 - x1);
-    if (d <= Math.abs(r1 - r2) + 0.01) {
-      const [x, y, r] = r1 > r2 ? js[i] : js[i + 1];
-      p.moveTo(x + r, y);
-      p.arc(x, y, r, 0, TAU);
-      continue;
-    }
-    const b = Math.acos((r1 - r2) / d);
-    p.moveTo(x1 + r1 * Math.cos(a + b), y1 + r1 * Math.sin(a + b));
-    p.arc(x1, y1, r1, a + b, a - b + TAU);
-    p.arc(x2, y2, r2, a - b, a + b);
-    p.closePath();
-  }
-  return p;
-}
-
-const oval = (x: number, y: number, rx: number, ry: number, a = 0) => {
-  const p = new Path2D();
-  p.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), a, 0, TAU);
-  return p;
-};
-const poly = (...pts: Point[]) => {
-  const p = new Path2D();
-  pts.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
-  p.closePath();
-  return p;
-};
+const HEAD_SIDE = [
+  "..K....K........",
+  ".KGK..KGK.......",
+  ".KGGKKGGK.......",
+  "KGGGGGGGGK......",
+  "GGGGGWKGGGK.....",
+  "GGGGWWWWWWGKK...",
+  "GGGWWWWWWWWKKK..",
+  "GGGWWWWWWWWWK...",
+  "GGWWWWWKKKKK....",
+  ".KWWWKK.........",
+];
+const HEAD_BACK_EARS = [
+  "................",
+  "KK..KK..........",
+  "KGKKKGKK........",
+  "KGGGGGGGGK......",
+  "GGGGGWKGGGK.....",
+  "GGGGWWWWWWGKK...",
+  "GGGWWWWWWWWKKK..",
+  "GGGWWWWWWWWWK...",
+  "GGWWWWWKKKKK....",
+  ".KWWWKK.........",
+];
+const HEAD_FRONT = [
+  "..K.....K..",
+  ".KGK...KGK.",
+  ".KGGKKKGGK.",
+  "KGGGGGGGGGK",
+  "KGWWGGGWWGK",
+  "KGGKWGWKGGK",
+  "KGGWWWWWGGK",
+  ".KGWKKKWGK.",
+  "..KWWKWWK..",
+  "...KWWWK...",
+  "....KKK....",
+];
+const SLED = [
+  "......................KK.",
+  ".....................KYYK",
+  "KKKKKKKKKKKKKKKKKKKK.KKYK",
+  "KYYYYYYYYYYYYYYYYYYK..KYK",
+  "KKKYKKKKKYKKKKKYKKKK..KYK",
+  "..KYK...KYK...KYK.....KYK",
+  "KKKYKKKKKYKKKKKYKKKKKKYYK",
+  "KYYYYYYYYYYYYYYYYYYYYYYK.",
+  "KKKKKKKKKKKKKKKKKKKKKKK..",
+];
 
 function joint(
   ax: number,
@@ -233,426 +226,302 @@ function joint(
   ];
 }
 
-function drawGroups(c: Ctx, groups: Group[], ink: string, halo: string) {
-  c.lineJoin = c.lineCap = "round";
-  if (halo)
-    for (const g of groups) {
-      c.save();
-      g.at?.(c);
-      c.strokeStyle = halo;
-      c.lineWidth = 5.5;
-      for (const [p] of g.parts) c.stroke(p);
-      c.restore();
-    }
-  for (const g of groups) {
-    c.save();
-    g.at?.(c);
-    c.strokeStyle = ink;
-    c.lineWidth = 1.5;
-    for (const [p] of g.parts) c.stroke(p);
-    for (const [p, fill] of g.parts) {
-      c.fillStyle = fill;
-      c.fill(p);
-    }
-    g.top?.(c);
-    c.restore();
-  }
-}
+const PX = 2,
+  Q = PX / S,
+  COLS = 72,
+  ROWS = 40,
+  ORIGIN_X = 32,
+  GROUND = 34;
+const snap = (v: number) => Math.round(v / Q) * Q;
 
-function headGroup(d: Dog, P: Paint): Group {
-  const s = Math.sin(d.yaw),
-    q = Math.cos(d.yaw),
-    py = d.nod,
-    parts: Group["parts"] = [];
-  const far = s >= 0 ? 1 : -1;
-  const ear = (side: number) => {
-    const x = side * 5.1 * q - s * 2.2 + side * s * far * 0.9,
-      flop =
-        -s * d.ears * 0.95 +
-        side * q * d.ears * 0.5 +
-        d.flop * (side === far ? 0.8 : 1);
-    const cs = Math.cos(flop),
-      sn = Math.sin(flop),
-      at = (u: number, v: number): Point => [
-        x + u * cs - v * sn,
-        -4.6 + u * sn + v * cs,
-      ];
-    const lean = side * q * 1.2 - s * 0.6,
-      w = 3.1 + Math.abs(q) * 0.3;
-    const shape = (k: number) => {
-      const p = new Path2D(),
-        a = at(-w * k, 1),
-        t = at(lean * 1.1, -9.2 * (k * 0.9 + 0.1)),
-        b = at(w * k, 1),
-        m1 = at(-w * k * 0.95, -4.5 * k),
-        m2 = at(w * k * 1.1, -4.5 * k);
-      p.moveTo(...a);
-      p.quadraticCurveTo(...m1, ...t);
-      p.quadraticCurveTo(...m2, ...b);
-      p.closePath();
-      return p;
-    };
-    return shape(1);
-  };
-  const farEar = ear(far),
-    nearEar = ear(-far);
-  const cheek = (side: number) => {
-    const x = side * 6.2 * q - s * 3.6,
-      o = Math.abs(q) * side;
-    return poly(
-      [x - 3, -1],
-      [x + 3, -1],
-      [x + o * 3.1 - s * 1.4, 3.4],
-      [x + o * 1.7 - s * 0.6, 4.1],
-      [x + o * 1.7 - s * 1.8, 6.6],
-      [x - o * 1 + s * 2.2, 7.2],
-    );
-  };
-  const baseX = s * 4.6,
-    tipX = s * 10.4,
-    ty = 3.1 + py * (0.3 + Math.abs(s) * 0.7);
-  const muzzle = limb(
-    [baseX, 2.5 + py * 0.3, 4.5],
-    [tipX, ty, 2.7 + 0.7 * Math.abs(q)],
-  );
-  const open = d.mouth;
-  const jaw = limb(
-    [s * 3.6, 4.8, 2.8],
-    [s * 8.6, 5.6 + open * 2.7 + py * 0.6, 1.7 + Math.abs(q)],
-  );
-  const skull = oval(0, 0, 8.1, 7.3);
-  parts.push([farEar, P.coat]);
-  parts.push(
-    [cheek(-far), P.white],
-    [cheek(far), P.white],
-    [skull, P.coat],
-    [jaw, P.white],
-    [muzzle, P.white],
-    [nearEar, P.coat],
-  );
+/** Blocks sit on one grid that is fixed to the text, so they never shimmer. */
+function blocks(c: Ctx) {
+  const m = c.getTransform(),
+    size = Math.max(1, Math.round(PX * m.a)),
+    left = Math.round(m.e),
+    top = Math.round(m.f);
   return {
-    parts,
-    at: (c: Ctx) => {
-      c.translate(d.hx, d.hy);
-      c.rotate(d.tilt);
-      c.scale(1.1, 1.1);
+    at: (x: number) => Math.round((x * m.a) / size),
+    fill(x: number, y: number, w: number, h: number, color: string) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.fillStyle = color;
+      c.fillRect(left + x * size, top + y * size, w * size, h * size);
+      c.setTransform(m);
     },
-    top(c: Ctx) {
+    image(sprite: HTMLCanvasElement, x: number, y: number, flip: boolean) {
       c.save();
-      c.clip(skull);
-      c.fillStyle = P.white;
-      for (const side of [-1, 1]) {
-        const a = d.yaw + side * 0.66,
-          cs = Math.cos(a);
-        if (cs > -0.25)
-          c.fill(oval(8 * Math.sin(a), 1.9, 4.6 * Math.max(0.32, cs), 5.3));
-      }
+      c.setTransform(
+        flip ? -1 : 1,
+        0,
+        0,
+        1,
+        left + (flip ? x + 1 : x) * size,
+        top + y * size,
+      );
+      c.imageSmoothingEnabled = false;
+      c.drawImage(
+        sprite,
+        -ORIGIN_X * size,
+        -GROUND * size,
+        COLS * size,
+        ROWS * size,
+      );
       c.restore();
-      if (open > 0.08) {
-        c.fillStyle = P.ink;
-        c.fill(
-          limb(
-            [s * 4.6, 5, 0.7],
-            [s * 9.2, 5.3 + open * 1.2 + py * 0.6, 0.5 + open * 1.25],
-          ),
-        );
-      }
-      c.fillStyle = P.white;
-      c.fill(muzzle);
-      if (d.tongue > 0.05) {
-        const L = (2.6 + 3.6 * Math.abs(s)) * d.tongue,
-          bx = s * 8,
-          by = 5.5 + open * 1.5 + py * 0.6,
-          a = Math.PI / 2 + d.wind * s * 1.15 + d.lick;
-        const mx = bx + Math.cos(a - 0.35 * s) * L * 0.5,
-          my = by + Math.sin(a - 0.35 * s) * L * 0.5,
-          ex = mx + Math.cos(a + d.lick) * L * 0.55,
-          ey = my + Math.sin(a + d.lick) * L * 0.55;
-        c.lineCap = "round";
-        c.beginPath();
-        c.moveTo(bx, by);
-        c.quadraticCurveTo(mx, my, ex, ey);
-        c.strokeStyle = P.red;
-        c.lineWidth = 3;
-        c.stroke();
-        c.fillStyle = P.white;
-        c.fill(muzzle);
-      }
-      c.strokeStyle = P.ink;
-      c.lineWidth = 0.9;
-      c.lineCap = "round";
-      c.beginPath();
-      const nx = s * 12.3,
-        ny = ty - 1.5 + Math.abs(q) * 0.2;
-      if (Math.abs(s) < 0.75) {
-        c.moveTo(nx * 0.95, ny + 1);
-        c.lineTo(s * 11, ny + 2.7);
-        c.moveTo(s * 10.5 - 2.6 * q, ny + 3.3);
-        c.quadraticCurveTo(s * 11 - 1.3 * q, ny + 4.5, s * 11, ny + 2.7);
-        c.quadraticCurveTo(
-          s * 11 + 1.3 * q,
-          ny + 4.5,
-          s * 10.5 + 2.6 * q,
-          ny + 3.3,
-        );
-      } else {
-        c.moveTo(s * 11.6, ty + 1.7);
-        c.quadraticCurveTo(s * 8.6, ty + 2.4, s * 5.6, ty + 1.3);
-      }
-      c.stroke();
-      c.fillStyle = P.ink;
-      c.fill(oval(nx, ny, 1.75 + 0.35 * Math.abs(q), 1.5));
-      for (const side of [-1, 1]) {
-        const a = d.yaw + side * 0.5,
-          cs = Math.cos(a);
-        if (cs < 0.12) continue;
-        const ex = 7.7 * Math.sin(a),
-          ey = -0.9 + py * 0.2,
-          rx = 1.6 * Math.min(1, cs * 1.25),
-          ry = 1.85 * (1 - d.blink);
-        if (d.blink > 0.6) {
-          c.lineWidth = 1.1;
-          c.beginPath();
-          c.moveTo(ex - rx * 1.2, ey + 0.2);
-          c.quadraticCurveTo(ex, ey - 1.2, ex + rx * 1.2, ey + 0.2);
-          c.stroke();
-          continue;
-        }
-        c.fillStyle = P.ink;
-        c.fill(oval(ex, ey, rx, ry));
-      }
     },
   };
 }
 
-function drawDog(c: Ctx, d: Dog, P: Paint, bg: string) {
-  const [hx, hy] = d.hip,
-    [sx, sy] = d.sho,
-    len = Math.hypot(sx - hx, sy - hy),
-    ux = (sx - hx) / len,
-    uy = (sy - hy) / len,
-    nx = uy,
-    ny = -ux;
-  const on = (x: number, y: number, u: number, n: number): Point => [
-    x + ux * u + nx * n,
-    y + uy * u + ny * n,
-  ];
-  const mid = (u: number, n: number): Point =>
-    on((hx + sx) / 2, (hy + sy) / 2, u, n);
-  const body = smoothLoop([
-    on(hx, hy, -7.2, 1),
-    on(hx, hy, -4, 6.6),
-    mid(-3, 6 + d.arch),
-    on(sx, sy, -4, 7.4),
-    on(sx, sy, 5, 7),
-    on(sx, sy, 8.6, 0),
-    on(sx, sy, 4, -7.4),
-    on(sx, sy, -4, -8.2),
-    mid(-2, -4.6 + d.arch * 0.7),
-    on(hx, hy, 0, -5.2),
-  ]);
-  const nk = on(sx, sy, 2.5, 2.5);
-  const neck = limb([nk[0], nk[1], 7.6], [d.hx - 1, d.hy + 2, 6]);
+function inCapsule([x1, y1, r1, x2, y2, r2]: Capsule, x: number, y: number) {
+  const dx = x2 - x1,
+    dy = y2 - y1,
+    u = clamp(((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1));
+  return Math.hypot(x - x1 - dx * u, y - y1 - dy * u) <= mix(r1, r2, u);
+}
 
-  const leg = (
-    f: Foot,
-    hind: boolean,
-    near: boolean,
-  ): { parts: Group["parts"]; root: Circle } => {
-    const [jx, jy] = hind ? on(hx, hy, 0, -1) : on(sx, sy, 0, -2),
-      low = near ? P.white : P.shade;
-    if (hind) {
-      const kx = f.x - Math.cos(f.roll) * 2.6 - Math.sin(f.roll) * 7.2,
-        ky = f.y - Math.cos(f.roll) * 7.2 + Math.sin(f.roll) * 2.6 - 0.5;
-      const [mx, my, ax, ay] = joint(jx, jy, kx, ky, 9.8, 9.8, -1),
-        px = f.x + (ax - kx),
-        ppy = f.y + (ay - ky);
-      return {
-        parts: [
-          [
-            limb(
-              [ax, ay, 1.9],
-              [px - 0.4, ppy - 1.9, 1.7],
-              [px + 2.2, ppy - 1.5, 1.6],
-            ),
-            low,
-          ],
-          [limb([mx, my, 3.5], [ax, ay, 2]), low],
-          [limb([jx, jy, 6.1], [mx, my, 3.3]), near ? P.coat : P.shade],
-        ],
-        root: [jx, jy, 5.9],
-      };
-    }
-    const wx = f.x - Math.sin(f.roll) * 3.4 - 0.4,
-      wy = f.y - 1.7 - Math.cos(f.roll) * 3;
-    const [mx, my, ax, ay] = joint(jx, jy, wx, wy, 9.6, 11, 1),
-      px = f.x + (ax - wx),
-      ppy = f.y + (ay - wy);
-    return {
-      parts: [
-        [limb([jx, jy, 4.7], [mx, my, 2.9]), near ? P.coat : P.shade],
-        [
-          limb(
-            [mx, my, 2.7],
-            [ax, ay, 2],
-            [px - 0.2, ppy - 1.8, 1.8],
-            [px + 2.1, ppy - 1.5, 1.6],
-          ),
-          low,
-        ],
-      ],
-      root: [jx, jy, 4.6],
-    };
-  };
+const chain = (...js: [number, number, number][]) =>
+  js.slice(1).map((b, i): Capsule => [...js[i], ...b]);
 
-  const tailPts: Circle[] = [],
-    rise = on(hx, hy, -4.5, 4);
-  let [tx, ty] = rise,
-    a = d.tail;
-  const wide = [2.8, 4.1, 5, 5.2, 4.7, 3.5, 1.2];
-  for (let i = 0; i < 7; i++) {
-    tailPts.push([tx, ty, a]);
-    a += d.curl * (0.6 + i * 0.14) + d.wave * Math.sin(d.beat - i * 0.8) * 0.16;
-    tx += Math.cos(a) * 3.3;
-    ty += Math.sin(a) * 3.3;
-  }
-  const strip = (k: number, off: number) => {
-    const L: Point[] = [],
-      R: Point[] = [];
-    tailPts.forEach(([x, y, t], i) => {
-      const w = wide[i] * k,
-        o = wide[i] * off;
-      L.push([x + Math.sin(t) * (w + o), y - Math.cos(t) * (w + o)]);
-      R.unshift([x - Math.sin(t) * (w - o), y + Math.cos(t) * (w - o)]);
-    });
-    return smoothLoop([...L, ...R]);
-  };
+function createDogSprite() {
+  const canvas = document.createElement("canvas");
+  canvas.width = COLS;
+  canvas.height = ROWS;
+  const c = canvas.getContext("2d")!;
+  const color: string[] = new Array(COLS * ROWS),
+    torso = new Uint8Array(COLS * ROWS),
+    mask = new Uint8Array(COLS * ROWS);
 
-  const fh = leg(d.feet[1], true, false),
-    ff = leg(d.feet[3], false, false),
-    nh = leg(d.feet[0], true, true),
-    nf = leg(d.feet[2], false, true);
-  const collar = on(nk[0], nk[1], 0, 0),
-    cdx = d.hx - collar[0],
-    cdy = d.hy - collar[1],
-    cl = Math.hypot(cdx, cdy),
-    vx = cdx / cl,
-    vy = cdy / cl;
-  const groups: Group[] = [
-    { parts: fh.parts },
-    { parts: ff.parts },
-    {
-      parts: [[strip(1, 0), P.coat]],
-      top(c: Ctx) {
-        c.save();
-        c.clip(strip(1, 0));
-        c.fillStyle = P.white;
-        c.fill(strip(0.6, -0.55));
-        c.fill(oval(tailPts[6][0], tailPts[6][1], 4.6, 4.6));
-        c.restore();
-      },
-    },
-    {
-      parts: [
-        [body, P.coat],
-        [neck, P.coat],
-      ],
-      top(c: Ctx) {
-        c.save();
-        const all = new Path2D();
-        all.addPath(body);
-        all.addPath(neck);
-        c.clip(all, "nonzero");
-        c.fillStyle = P.white;
-        const r = d.roll * 4;
-        c.fill(
-          poly(
-            on(hx, hy, -9, -2.6 + r),
-            on(hx, hy, 2, -2.2 + r),
-            mid(-2, -0.6 + r),
-            mid(0, -1.8 + r),
-            mid(3.5, 0.8 + r),
-            mid(5, -0.6 + r),
-            on(sx, sy, -1.5, 2.4 + r),
-            on(sx, sy, 0.6, 0.8 + r),
-            [nk[0] + vx * 7 - vy * -1.4, nk[1] + vy * 7 + vx * 1.4],
-            [d.hx + 1, d.hy + 1],
-            [d.hx + 16, d.hy + 6],
-            on(sx, sy, 16, -2),
-            on(sx, sy, 6, -14),
-            on(hx, hy, -9, -12),
-          ),
+  function part(
+    shape: Capsule[],
+    fill: (x: number, y: number) => string,
+    kind: "behind" | "torso" | "front",
+  ) {
+    mask.fill(0);
+    for (let y = 1; y < ROWS - 1; y++)
+      for (let x = 1; x < COLS - 1; x++) {
+        const ux = (x - ORIGIN_X + 0.5) * Q,
+          uy = (y - GROUND + 1.5) * Q;
+        if (shape.some((s) => inCapsule(s, ux, uy))) mask[y * COLS + x] = 1;
+      }
+    for (let i = COLS; i < mask.length - COLS; i++) {
+      if (mask[i]) {
+        color[i] = fill(
+          ((i % COLS) - ORIGIN_X + 0.5) * Q,
+          (Math.floor(i / COLS) - GROUND + 1.5) * Q,
         );
-        c.strokeStyle = P.red;
-        c.lineWidth = 2.5;
-        c.lineCap = "butt";
-        const a1: Point = [
-            nk[0] + vx * 2.4 - vy * 9,
-            nk[1] + vy * 2.4 + vx * 9,
-          ],
-          a2: Point = [nk[0] + vx * 2.4 + vy * 9, nk[1] + vy * 2.4 - vx * 9];
-        c.beginPath();
-        c.moveTo(...a2);
-        c.quadraticCurveTo(nk[0] + vx * 0.2, nk[1] + vy * 0.2, ...a1);
-        c.stroke();
-        const g1 = on(sx, sy, -5.5, 9),
-          g2 = on(sx, sy, -5, -10);
-        c.beginPath();
-        c.moveTo(...g1);
-        c.quadraticCurveTo(...on(sx, sy, -7.2, 0), ...g2);
-        c.stroke();
-        c.restore();
-      },
-    },
-    {
-      parts: nf.parts,
-      top(c: Ctx) {
-        c.fillStyle = P.coat;
-        c.fill(oval(nf.root[0], nf.root[1] - 1, 5.9, 5));
-      },
-    },
-    {
-      parts: nh.parts,
-      top(c: Ctx) {
-        c.fillStyle = P.coat;
-        c.fill(oval(nh.root[0] - 0.6, nh.root[1] - 0.8, 6.3, 6));
-      },
-    },
-    headGroup(d, P),
-  ];
-  drawGroups(c, groups, P.rim, bg);
-  if (d.snow > 0) {
-    const cap = (pts: Point[]) => {
-      const p = smoothLoop(pts);
-      c.fillStyle = P.snow;
-      c.strokeStyle = P.edge;
-      c.lineWidth = 1.1;
-      c.fill(p);
-      c.stroke(p);
-    };
-    const k = d.snow;
-    cap([
-      on(hx, hy, -5, 5.5),
-      on(hx, hy, -2, 8 + 2.5 * k),
-      mid(-2, 6.5 + 4 * k),
-      mid(4, 7.5 + 2.5 * k),
-      on(sx, sy, -3, 7),
-      mid(1, 5.2),
-    ]);
-    c.save();
-    c.translate(d.hx, d.hy);
-    c.rotate(d.tilt);
-    cap([
-      [-4, -5.4],
-      [-2.6, -8 - 2.5 * k],
-      [1, -8.6 - 3 * k],
-      [4, -7 - k],
-      [4.4, -5],
-      [0, -5.8],
-    ]);
-    c.restore();
+        if (kind === "torso") torso[i] = 1;
+      } else if (
+        (mask[i - 1] || mask[i + 1] || mask[i - COLS] || mask[i + COLS]) &&
+        !(kind === "front" && torso[i])
+      )
+        color[i] = "K";
+    }
   }
-  return on(hx, hy, -6, 4.6);
+
+  const cell = (x: number, y: number) =>
+    (Math.floor(y / Q) + GROUND - 1) * COLS + Math.floor(x / Q) + ORIGIN_X;
+
+  function strap(a: Point, b: Point) {
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / Q) * 2;
+    for (let i = 0; i <= n; i++) {
+      const at = cell(mix(a[0], b[0], i / n), mix(a[1], b[1], i / n));
+      if (torso[at] && color[at] !== "K") color[at] = "R";
+    }
+  }
+
+  function stamp(
+    rows: string[],
+    x: number,
+    y: number,
+    flip: boolean,
+    lean: number,
+    blink: boolean,
+  ) {
+    rows.forEach((row, j) => {
+      const shift = Math.round(lean * (rows.length / 2 - j));
+      for (let i = 0; i < row.length; i++) {
+        let ch = row[flip ? row.length - 1 - i : i];
+        if (ch === ".") continue;
+        if (blink && ch === "K" && (j === 4 || j === 5) && i > 1)
+          if (
+            row[i - 1] !== "." &&
+            row[i + 1] &&
+            row[i + 1] !== "." &&
+            row[i + 1] !== "K" &&
+            row[i - 1] !== "K"
+          )
+            ch = "G";
+        color[(y + j) * COLS + x + i + shift] = ch;
+      }
+    });
+  }
+
+  function draw(d: Dog, P: Paint, bg: string) {
+    color.fill("");
+    torso.fill(0);
+    const hip: Point = [snap(d.hip[0]), snap(d.hip[1])],
+      sho: Point = [snap(d.sho[0]), snap(d.sho[1])],
+      head: Point = [snap(d.hx), snap(d.hy)];
+    const len = Math.hypot(sho[0] - hip[0], sho[1] - hip[1]),
+      ux = (sho[0] - hip[0]) / len,
+      uy = (sho[1] - hip[1]) / len;
+    const on = (from: Point, u: number, n: number): Point => [
+      from[0] + ux * u + uy * n,
+      from[1] + uy * u - ux * n,
+    ];
+
+    const hind = (f: Foot, near: boolean) => {
+      const fx = snap(f.x),
+        fy = snap(f.y) - 1.2,
+        kx = fx - 3 - Math.sin(f.roll) * 7,
+        ky = fy - Math.cos(f.roll) * 8;
+      const [mx, my, ax, ay] = joint(hip[0], hip[1] + 1, kx, ky, 10.5, 11, -1);
+      const thigh = chain([hip[0], hip[1], 5.6], [mx, my, 3.4]),
+        shin = chain(
+          [mx, my, 2.9],
+          [ax, ay, 2],
+          [fx, fy, 1.7],
+          [fx + 2.4, fy, 1.5],
+        );
+      part(
+        [...shin, ...thigh],
+        (x, y) =>
+          !near ? "S" : y < my + 1.5 && inCapsule(thigh[0], x, y) ? "G" : "W",
+        near ? "front" : "behind",
+      );
+    };
+    const fore = (f: Foot, near: boolean) => {
+      const fx = snap(f.x),
+        fy = snap(f.y) - 1.2,
+        wx = fx - 0.6 - Math.sin(f.roll) * 4,
+        wy = fy - Math.cos(f.roll) * 4;
+      const [mx, my, ax, ay] = joint(sho[0], sho[1] + 2, wx, wy, 10.5, 12, 1);
+      part(
+        chain(
+          [sho[0], sho[1] + 2, 4],
+          [mx, my, 2.5],
+          [ax, ay, 2],
+          [fx, fy, 1.7],
+          [fx + 2.4, fy, 1.5],
+        ),
+        (x, y) => (!near ? "S" : y < sho[1] + 3 ? "G" : "W"),
+        near ? "front" : "behind",
+      );
+    };
+
+    hind(d.feet[1], false);
+    fore(d.feet[3], false);
+
+    const tail: [number, number, number][] = [],
+      wide = [1.9, 2.4, 2.9, 3.1, 2.9, 2.2, 1.4];
+    let [tx, ty] = on(hip, -4.5, 3),
+      a = d.tail;
+    for (let i = 0; i < 7; i++) {
+      tail.push([tx, ty, wide[i]]);
+      a +=
+        d.curl * (0.6 + i * 0.14) + d.wave * Math.sin(d.beat - i * 0.8) * 0.16;
+      tx += Math.cos(a) * 3.5;
+      ty += Math.sin(a) * 3.5;
+    }
+    const spine = chain(...tail);
+    part(
+      spine,
+      (x, y) =>
+        spine.slice(4).some((s) => inCapsule(s, x, y)) ||
+        !spine.some((s) => inCapsule(s, x, y + 2.6))
+          ? "W"
+          : "G",
+      "behind",
+    );
+
+    const mid: Point = [(hip[0] + sho[0]) / 2, (hip[1] + sho[1]) / 2 - d.arch];
+    const neck: Capsule = [
+      ...on(sho, 1.5, 1.5),
+      7,
+      head[0] - 2.5,
+      head[1] + 3,
+      5.4,
+    ];
+    part(
+      [
+        [...on(hip, 0, 0), 6.3, ...mid, 6.4],
+        [...mid, 6.4, ...on(sho, 0, -0.6), 8.2],
+        neck,
+      ],
+      (x, y) => {
+        const u = (x - hip[0]) * ux + (y - hip[1]) * uy,
+          n = (x - hip[0]) * uy - (y - hip[1]) * ux;
+        if (u > len * 0.9) {
+          const nx = neck[3] - neck[0],
+            ny = neck[4] - neck[1];
+          return (x - neck[0]) * ny - (y - neck[1]) * nx < 1 ? "W" : "G";
+        }
+        return n < -2.4 + smooth(len * 0.5, 0, u) * -6 ? "W" : "G";
+      },
+      "torso",
+    );
+
+    hind(d.feet[0], true);
+    fore(d.feet[2], true);
+
+    strap(on(hip, -6, 0.5), on(sho, -3, 1));
+    strap(on(sho, -4.5, 10), on(sho, 3.5, -8));
+    const nx = neck[3] - neck[0],
+      ny = neck[4] - neck[1],
+      nl = Math.hypot(nx, ny),
+      cx = mix(neck[0], neck[3], 0.5),
+      cy = mix(neck[1], neck[4], 0.5);
+    strap(
+      [cx + (ny / nl) * 9, cy - (nx / nl) * 9],
+      [cx - (ny / nl) * 9, cy + (nx / nl) * 9],
+    );
+
+    if (d.snow > 0.25)
+      for (let x = 1; x < COLS - 1; x++) {
+        let y = 2;
+        while (y < ROWS && !torso[y * COLS + x]) y++;
+        if (y >= ROWS) continue;
+        color[y * COLS + x] = color[(y - 1) * COLS + x] = "W";
+        if (d.snow > 0.6) {
+          color[(y - 2) * COLS + x] = "W";
+          color[(y - 3) * COLS + x] ||= "E";
+        } else color[(y - 2) * COLS + x] ||= "E";
+      }
+
+    const s = Math.sin(d.yaw),
+      gx = Math.round(head[0] / Q) + ORIGIN_X,
+      gy = Math.round(head[1] / Q) + GROUND;
+    if (Math.abs(s) < 0.6)
+      stamp(HEAD_FRONT, gx - 5, gy - 7, false, d.tilt * 0.9, d.blink > 0.5);
+    else
+      stamp(
+        d.wind > 0.55 ? HEAD_BACK_EARS : HEAD_SIDE,
+        s > 0 ? gx - 4 : gx - 11,
+        gy - 6,
+        s < 0,
+        0,
+        d.blink > 0.5,
+      );
+
+    const paint: Record<string, string> = {
+      K: P.ink,
+      G: P.coat,
+      W: P.white,
+      S: P.shade,
+      R: P.red,
+      E: P.edge,
+    };
+    c.clearRect(0, 0, COLS, ROWS);
+    for (let y = 1; y < ROWS - 1; y++)
+      for (let x = 1; x < COLS - 1; x++) {
+        const i = y * COLS + x;
+        const near =
+          color[i - 1] || color[i + 1] || color[i - COLS] || color[i + COLS];
+        if (!color[i] && !near) continue;
+        c.fillStyle = color[i] ? paint[color[i]] : bg;
+        c.fillRect(x, y, 1, 1);
+      }
+  }
+  return { canvas, draw };
 }
 
 export const sledDogScene: Scene = (api) => {
@@ -905,7 +774,7 @@ export const sledDogScene: Scene = (api) => {
                 : 0;
       }
     }
-    const reach = 30 * S;
+    const reach = 42;
     if (mode === "dot") {
       xd = X + LEAD + m.gap * S;
       vd = v;
@@ -993,7 +862,8 @@ export const sledDogScene: Scene = (api) => {
     phase = phase + (speed * dt) / stride;
     spring(m, "move", smooth(8, 110, speed), 6, 1, dt);
     const move = clamp(m.move),
-      ph = frac(phase),
+      step = Math.floor(phase * 8) / 8,
+      ph = frac(step),
       cyc = (o: number) => Math.cos(TAU * (ph - o));
     const sitting = mode === "work" && still > 0.12;
     if (!sitting && m.sit > 0.6 && hop === 0 && hopV === 0) {
@@ -1040,28 +910,28 @@ export const sledDogScene: Scene = (api) => {
     const gy = move * g,
       trot = move * (1 - g);
     const hipY =
-      mix(-22.6, -19.6, gy + trot * 0.35) -
+      mix(-25.5, -22.5, gy + trot * 0.35) -
       gy * 3.6 * cyc(0.68) -
       trot * 0.9 * Math.cos(2 * TAU * (ph - 0.25)) -
       gy * 1.2 * Math.cos(2 * TAU * (ph - 0.42));
     const shoY =
-      mix(-21.6, -20.5, gy) -
+      mix(-25, -23.5, gy) -
       gy * 3.4 * cyc(0.2) -
       trot * 0.9 * Math.cos(2 * TAU * (ph - 0.25)) -
       gy * 1.2 * Math.cos(2 * TAU * (ph - 0.42));
-    const half = 11.5 + gy * 2 * cyc(0.45);
+    const half = 13 + gy * 2 * cyc(0.45);
     d.hip = [
-      mix(-half, -7.5, sit),
-      mix(hipY, -8, sit) + sh * Math.abs(wob(0.1)) * 0.8,
+      mix(-half, -8.5, sit),
+      mix(hipY, -8.5, sit) + sh * Math.abs(wob(0.1)) * 0.8,
     ];
     d.sho = [
-      mix(half, 6.5, sit),
-      mix(shoY, -20.5, sit) + low * 5 + sh * Math.abs(wob(0.03)) * 0.8,
+      mix(half, 5.5, sit),
+      mix(shoY, -23.5, sit) + low * 5 + sh * Math.abs(wob(0.03)) * 0.8,
     ];
-    const hx = mix(mix(9.2, 13.2, gy), 4.5, sit) + low * 5,
+    const hx = mix(mix(10, 14.5, gy), 5, sit) + low * 3,
       hy =
-        mix(mix(-13.5, -7.6, gy), -17, sit) +
-        low * 16 -
+        mix(mix(-18, -10, gy), -18, sit) +
+        low * 24 -
         gy * 1.3 * cyc(0.35) +
         (sitting ? breathe * 0.35 : 0);
     spring(m, "hx", hx, 7, 0.8, dt);
@@ -1090,7 +960,7 @@ export const sledDogScene: Scene = (api) => {
     const L = stride / S;
     d.feet = offs.map(([a, b], i) => {
       const hind = i < 2,
-        p = frac(phase + mix(a, b, g)),
+        p = frac(step + mix(a, b, g)),
         duty = Math.min(0.54, (hind ? 31 : 29) / L),
         jx = hind ? d.hip[0] : d.sho[0],
         bias = hind ? 1.5 : 1,
@@ -1264,32 +1134,11 @@ export const sledDogScene: Scene = (api) => {
     th: SceneApi["theme"],
   ) {
     c.save();
+    const grid = blocks(c),
+      gx = grid.at(x - 3),
+      gy = grid.at(y + m.sledY * 0.5 + 2) - SLED.length;
     c.translate(x, y + m.sledY * 0.5);
     c.scale(S, S);
-    c.translate(20, 0);
-    c.rotate(m.sledA);
-    c.translate(-20, 0);
-    const runner = new Path2D(
-      "M-3 -1.3H33C41 -1.3 47 -4.5 46.5 -9.5C46.1 -13 41.8 -13.3 41.4 -10.2",
-    );
-    const rear = new Path2D("M-3 -1.3H33C40 -1.3 44 -4 44.5 -7");
-    const posts = new Path2D("M5 -1.5L3.5 -10M18 -1.5V-10M31 -1.5L32.5 -10");
-    const deck = new Path2D();
-    deck.roundRect(-1.5, -12, 41, 3.2, 1.4);
-    c.lineJoin = c.lineCap = "round";
-    const ink = (p: Path2D, w: number, col: string) => {
-      c.strokeStyle = col;
-      c.lineWidth = w;
-      c.stroke(p);
-    };
-    ink(runner, 8, th.bg);
-    ink(deck, 6, th.bg);
-    c.save();
-    c.translate(1.6, -1.6);
-    ink(rear, 2.6, P.rear);
-    c.restore();
-    ink(posts, 2.2, P.rear);
-    ink(runner, 2.8, P.wood);
     const n = left();
     c.textAlign = "center";
     c.textBaseline = "alphabetic";
@@ -1299,7 +1148,7 @@ export const sledDogScene: Scene = (api) => {
       c.save();
       c.translate(
         h.x - m.lean * (0.4 + h.r * 0.55),
-        -16.6 - h.r * 9 + m.heap * (0.25 + h.r * 0.3) * 0.5,
+        -20.6 - h.r * 9 + m.heap * (0.25 + h.r * 0.3) * 0.5,
       );
       c.rotate(h.turn + m.lean * 0.03 * h.r + m.heap * 0.02 * (h.j - 0.5));
       f(h.ch);
@@ -1313,11 +1162,17 @@ export const sledDogScene: Scene = (api) => {
         c.strokeText(ch, 0, 4.3);
         c.fillText(ch, 0, 4.3);
       });
-    c.fillStyle = P.wood;
-    c.fill(deck);
     c.restore();
+    SLED.forEach((row, j) => {
+      for (let i = 0; i < row.length; i++)
+        if (row[i] !== ".")
+          grid.fill(gx + i, gy + j, 1, 1, row[i] === "K" ? P.ink : P.wood);
+    });
   }
   let heapFont = "16px system-ui";
+  const sprite = createDogSprite();
+  let drawnPace = -1,
+    drawnAt = -1;
 
   function plow(dt: number) {
     const at = X - 2 * S,
@@ -1360,23 +1215,7 @@ export const sledDogScene: Scene = (api) => {
   }
 
   function drawWake(c: Ctx, P: Paint) {
-    const ridge = (pts: Point[], y: number) => {
-      const p = new Path2D(),
-        a = pts[0],
-        b = pts.at(-1)!;
-      p.moveTo(a[0] - 7, y + 2);
-      p.lineTo(a[0] - 7, y);
-      p.quadraticCurveTo(a[0] - 3, y, a[0], a[1]);
-      for (let i = 1; i < pts.length - 1; i++)
-        p.quadraticCurveTo(
-          ...pts[i],
-          (pts[i][0] + pts[i + 1][0]) / 2,
-          (pts[i][1] + pts[i + 1][1]) / 2,
-        );
-      p.lineTo(...b);
-      p.quadraticCurveTo(b[0] + 4, b[1], b[0] + 4, y + 2);
-      return p;
-    };
+    const grid = blocks(c);
     for (const line of new Set(wake.map((w) => w.line))) {
       const y = base(line) + 1.5,
         runs: Point[][] = [[]];
@@ -1393,15 +1232,19 @@ export const sledDogScene: Scene = (api) => {
       c.beginPath();
       c.rect(api.bounds.left, y - 40, api.bounds.right - api.bounds.left, 40);
       c.clip();
-      c.fillStyle = P.wake;
-      c.strokeStyle = P.edge;
-      c.lineWidth = 1.1;
+      const floor = grid.at(y);
       for (const run of runs)
-        if (run.length > 2) {
-          const p = ridge(run, y);
-          c.fill(p);
-          c.stroke(p);
-        }
+        for (let i = 1, x = grid.at(run[0]?.[0] ?? 0); i < run.length; i++)
+          for (; x <= grid.at(run[i][0]); x++) {
+            const [ax, ay] = run[i - 1],
+              [bx, by] = run[i];
+            const high =
+              floor -
+              grid.at(mix(ay, by, clamp((x * PX - ax) / (bx - ax || 1))));
+            if (high < 1) continue;
+            grid.fill(x, floor - high, 1, 1, P.edge);
+            grid.fill(x, floor - high + 1, 1, high - 1, P.wake);
+          }
       c.restore();
     }
   }
@@ -1440,17 +1283,11 @@ export const sledDogScene: Scene = (api) => {
     const sy = y + duck(sx + 20, i) * 0.6,
       dy = y + duck(dx, i) + hop;
     drawSled(c, P, sx, sy, th);
-    const fx =
-      Math.abs(m.turn) < 0.5
-        ? 0.5 * (m.turn < 0 ? -1 : 1)
-        : clamp(m.turn, -1.06, 1.06);
-    const ux = d.sho[0] - d.hip[0],
-      uy = d.sho[1] - d.hip[1],
-      ul = Math.hypot(ux, uy);
-    const rx = d.hip[0] + (-6.4 * ux + 4.4 * uy) / ul,
-      ry = d.hip[1] + (-6.4 * uy - 4.4 * ux) / ul;
-    const ax = sx + 43 * S,
-      ay = sy - 10.5 * S + m.sledY * 0.5,
+    const fx = m.turn < 0 ? -1 : 1,
+      rx = d.hip[0] - 5.5,
+      ry = d.hip[1] - 1.5;
+    const ax = sx + 44,
+      ay = sy - 7 + m.sledY * 0.5,
       bx = dx + rx * S * fx,
       by = dy + ry * S;
     const slack = Math.max(
@@ -1459,46 +1296,58 @@ export const sledDogScene: Scene = (api) => {
           Math.hypot(bx - ax, by - ay),
       ),
       sag = Math.min(y - 1 - (ay + by) / 2, slack * 1.3 + 0.5);
-    const rope = () => {
-      c.beginPath();
-      c.moveTo(ax, ay);
-      c.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + sag * 1.6, bx, by);
-    };
-    c.lineCap = "round";
-    rope();
-    c.strokeStyle = P.red;
-    c.lineWidth = 1.7;
-    c.stroke();
-    c.save();
-    c.translate(dx, dy);
-    c.scale(S * fx, S);
-    drawDog(c, d, P, th.bg);
-    c.restore();
+    const grid = blocks(c),
+      turnX = (ax + bx) / 2,
+      turnY = (ay + by) / 2 + sag * 1.6;
+    let was = "";
+    for (let i = 0; i <= 40; i++) {
+      const u = i / 40,
+        gx = grid.at(mix(mix(ax, turnX, u), mix(turnX, bx, u), u)),
+        gy = grid.at(mix(mix(ay, turnY, u), mix(turnY, by, u), u));
+      if (was !== (was = `${gx} ${gy}`)) grid.fill(gx, gy, 1, 1, P.red);
+    }
+    const pace = Math.floor(phase * 8);
+    if (pace !== drawnPace || api.t - drawnAt > 1 / 14) {
+      drawnPace = pace;
+      drawnAt = api.t;
+      sprite.draw(d, P, th.bg);
+    }
+    grid.image(sprite.canvas, grid.at(dx), grid.at(dy + 2), fx < 0);
     c.restore();
   }
 
   function drawDrift(c: Ctx, P: Paint, f: Drift) {
-    const y = base(f.line) + 1.5,
-      h = Math.max(0, f.h),
-      sq = 1 + (1 - h) * 0.15;
-    c.save();
-    c.translate(f.x + (f.shiver || 0), y);
-    c.scale(f.side * sq * 0.93, h * 0.95);
-    const p = new Path2D(
-      "M-45 0C-46 -12 -38 -21 -27 -23C-22 -37 -9 -44 4 -43C13 -42 19 -37 22 -30C34 -30 44 -18 45 0",
-    );
-    const lee = new Path2D(
-      "M4 -43C13 -42 19 -37 22 -30C34 -30 44 -18 45 0H30C34 -10 29 -19 18 -20C8 -22 12 -34 4 -43Z",
-    );
-    c.fillStyle = P.snow;
-    c.fill(p);
-    c.fillStyle = P.lee;
-    c.fill(lee);
-    c.strokeStyle = P.edge;
-    c.lineWidth = 1.3;
-    c.lineJoin = c.lineCap = "round";
-    c.stroke(p);
-    c.restore();
+    const grid = blocks(c),
+      gx = grid.at(f.x + (f.shiver || 0)),
+      floor = grid.at(base(f.line) + 2),
+      h = Math.max(0.01, f.h);
+    const inside = (x: number, y: number) =>
+      y < 0 &&
+      [
+        [-11, -3, 9.5],
+        [1, -9, 10.5],
+        [12, -4, 9],
+      ].some(([cx, cy, r]) => Math.hypot(x - cx, y / h - cy) < r);
+    for (let y = -22; y < 0; y++)
+      for (let x = -23; x <= 23; x++) {
+        const px = x + 0.5,
+          py = y + 0.5;
+        const fill = inside(px, py);
+        if (
+          !fill &&
+          !inside(px - 1, py) &&
+          !inside(px + 1, py) &&
+          !(y < -1 && inside(px, py + 1))
+        )
+          continue;
+        grid.fill(
+          gx + (f.side < 0 ? -x - 1 : x),
+          floor + y,
+          1,
+          1,
+          !fill ? P.edge : inside(px + 4, py - 2) ? P.snow : P.lee,
+        );
+      }
   }
 
   return {
@@ -1657,6 +1506,7 @@ export const sledDogScene: Scene = (api) => {
       if (wrap != null) drawTeam(c, P, d, k + 1, PL() - wrap, PL(), 1e5);
       for (const f of drifts) drawDrift(c, P, f);
 
+      const grid = blocks(c);
       for (let i = flakes.length - 1; i >= 0; i--) {
         const f = flakes[i];
         f.t += dt;
@@ -1675,20 +1525,14 @@ export const sledDogScene: Scene = (api) => {
           flakes.splice(i, 1);
           continue;
         }
-        const q = f.r * (f.land ? 1 - f.t / 0.09 : 1);
-        c.save();
-        c.translate(f.x, base(f.line) + f.y - q * 0.5);
-        c.rotate(f.a);
-        c.beginPath();
-        c.arc(0, 0, q, 0.4, 4.2);
-        c.arc(q * 0.9, -q * 0.35, q * 0.62, 3.6, 7.6);
-        c.closePath();
-        c.fillStyle = P.snow;
-        c.strokeStyle = P.edge;
-        c.lineWidth = 1.6;
-        c.stroke();
-        c.fill();
-        c.restore();
+        const size = f.r > 1.7 && !f.land ? 2 : 1;
+        grid.fill(
+          grid.at(f.x),
+          grid.at(base(f.line) + f.y) - size + 1,
+          size,
+          size,
+          P.flake,
+        );
       }
       return (
         mode === "leave" &&
